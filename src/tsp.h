@@ -9,16 +9,16 @@ using namespace std;
 // What every algorithm returns: the tour it found and that tour's cost.
 struct TourResult {
     vector<int> tour;
-    int cost;
+    long long cost;   // 64-bit so long tours cannot overflow
 };
 
 // Total cost of a closed tour: sum of dist[tour[i]][tour[i+1]], plus the edge
 // from the last city back to the first ((i + 1) % n wraps around).
 // Time O(n).
-int calculateCost(const vector<int>& tour,
+long long calculateCost(const vector<int>& tour,
                   const vector<vector<int>>& dist) {
 
-    int totalCost = 0;
+    long long totalCost = 0;
     int n = tour.size();
 
     for (int i = 0; i < n; i++) {
@@ -48,7 +48,7 @@ TourResult bruteForce(const vector<vector<int>>& dist) {
         cities.push_back(i);
     }
 
-    int bestCost = INT_MAX;
+    long long bestCost = LLONG_MAX;
     vector<int> bestTour;
 
     // Generate all possible permutations
@@ -62,7 +62,7 @@ TourResult bruteForce(const vector<vector<int>>& dist) {
             currentTour.push_back(city);
         }
 
-        int currentCost =
+        long long currentCost =
             calculateCost(currentTour, dist);
 
         if (currentCost < bestCost) {
