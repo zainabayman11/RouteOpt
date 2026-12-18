@@ -32,3 +32,47 @@ int calculateCost(const vector<int>& tour,
 
     return totalCost;
 }
+
+// ---------------------------------------------------------------------------
+// Algorithm 1: Brute-force enumeration (exact).
+// Fix city 0 as the start and try all (n-1)! orders of the other cities.
+// Time O(n!) = (n-1)! permutations x O(n) cost each.  Extra space O(n).
+TourResult bruteForce(const vector<vector<int>>& dist) {
+
+    int n = dist.size();
+
+    vector<int> cities;
+
+    // Fix city 0 as the starting city
+    for (int i = 1; i < n; i++) {
+        cities.push_back(i);
+    }
+
+    int bestCost = INT_MAX;
+    vector<int> bestTour;
+
+    // Generate all possible permutations
+    do {
+
+        vector<int> currentTour;
+
+        currentTour.push_back(0);
+
+        for (int city : cities) {
+            currentTour.push_back(city);
+        }
+
+        int currentCost =
+            calculateCost(currentTour, dist);
+
+        if (currentCost < bestCost) {
+
+            bestCost = currentCost;
+            bestTour = currentTour;
+        }
+
+    } while (next_permutation(
+                 cities.begin(), cities.end()));
+
+    return {bestTour, bestCost};
+}
