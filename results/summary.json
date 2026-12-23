@@ -1,0 +1,145 @@
+{
+  "runtime_median_ns": {
+    "bruteforce:4": 534.5,
+    "bruteforce:6": 12083.5,
+    "bruteforce:8": 507077.0,
+    "bruteforce:10": 46185917.0,
+    "bruteforce:11": 458241187.5,
+    "bruteforce:12": 5082528937.5,
+    "heldkarp:4": 183.0,
+    "heldkarp:6": 642.0,
+    "heldkarp:8": 3717.0,
+    "heldkarp:10": 22272.0,
+    "heldkarp:12": 287814.5,
+    "heldkarp:15": 4644478.5,
+    "heldkarp:18": 50050292.0,
+    "heldkarp:20": 238048958.0,
+    "heldkarp:22": 1089565020.5,
+    "doubletree:4": 294.5,
+    "doubletree:6": 414.5,
+    "doubletree:8": 481.0,
+    "doubletree:10": 611.5,
+    "doubletree:100": 12594.5,
+    "doubletree:200": 46165.5,
+    "doubletree:400": 183155.5,
+    "doubletree:800": 836143.0,
+    "doubletree:1600": 3423067.5,
+    "doubletree:2000": 5220531.0,
+    "nearest:4": 69.0,
+    "nearest:6": 92.0,
+    "nearest:8": 101.0,
+    "nearest:10": 126.5,
+    "nearest:100": 4810.5,
+    "nearest:200": 20856.5,
+    "nearest:400": 87852.5,
+    "nearest:800": 358592.0,
+    "nearest:1600": 1462788.5,
+    "nearest:2000": 2301825.0
+  },
+  "aux_bytes_median": {
+    "bruteforce:4": 48.0,
+    "bruteforce:6": 88.0,
+    "bruteforce:8": 96.0,
+    "bruteforce:10": 168.0,
+    "bruteforce:11": 172.0,
+    "bruteforce:12": 176.0,
+    "heldkarp:4": 400.0,
+    "heldkarp:6": 2336.0,
+    "heldkarp:8": 12320.0,
+    "heldkarp:10": 61504.0,
+    "heldkarp:12": 294976.0,
+    "heldkarp:15": 2949184.0,
+    "heldkarp:18": 28311680.0,
+    "heldkarp:20": 125829248.0,
+    "heldkarp:22": 553648256.0,
+    "doubletree:4": 168.0,
+    "doubletree:6": 250.0,
+    "doubletree:8": 336.0,
+    "doubletree:10": 422.0,
+    "doubletree:100": 4134.0,
+    "doubletree:200": 8266.0,
+    "doubletree:400": 16532.0,
+    "doubletree:800": 32948.0,
+    "doubletree:1600": 65922.0,
+    "doubletree:2000": 82326.0,
+    "nearest:4": 20.0,
+    "nearest:6": 30.0,
+    "nearest:8": 40.0,
+    "nearest:10": 50.0,
+    "nearest:100": 500.0,
+    "nearest:200": 1000.0,
+    "nearest:400": 2000.0,
+    "nearest:800": 4000.0,
+    "nearest:1600": 8000.0,
+    "nearest:2000": 10000.0
+  },
+  "H2a": {
+    "T_BF_10": 46185917.0,
+    "T_HK_10": 22272.0,
+    "G_BF": 91.08265016950088,
+    "G_HK": 5.991928974979823,
+    "supported": true
+  },
+  "H2b": {
+    "doubletree": {
+      "slope": 2.0697715307015563,
+      "supported": true
+    },
+    "nearest": {
+      "slope": 2.040098425733943,
+      "supported": true
+    }
+  },
+  "H3": {
+    "growth": {
+      "bruteforce": 1.9090909090909092,
+      "heldkarp": 26.328767123287673,
+      "doubletree": 1.688,
+      "nearest": 1.6666666666666667
+    },
+    "supported": true
+  },
+  "rss_median_bytes": {
+    "15": 4407296.0,
+    "18": 29786112.0,
+    "20": 127303680.0,
+    "22": 555139072.0
+  },
+  "H1": {
+    "agree": 160,
+    "instances": 160,
+    "all_valid": true,
+    "supported": true
+  },
+  "H4": {
+    "metric_instances": 150,
+    "violations": 0,
+    "worst_ratio": 1.4085906993255235,
+    "nonmetric_worst": 2.1106531388712746,
+    "nonmetric_above_2": 2,
+    "supported": true
+  },
+  "H5": {
+    "doubletree": {
+      "medians": {
+        "uniform": 1.1902049097444536,
+        "clustered": 1.0527070547896265,
+        "grid": 1.2324118820621779,
+        "nonmetric": 1.4129490493561714
+      },
+      "range": 0.36024199456654493,
+      "meaningful": true
+    },
+    "nearest": {
+      "medians": {
+        "uniform": 1.0869528597733318,
+        "clustered": 1.0449204926658822,
+        "grid": 1.0980449271652049,
+        "nonmetric": 1.1950145220474746
+      },
+      "range": 0.15009402938159244,
+      "meaningful": true
+    },
+    "supported": true
+  }
+}
