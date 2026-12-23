@@ -14,7 +14,9 @@ using Matrix = std::vector<std::vector<int>>;
 // What every algorithm returns: the tour it found and that tour's cost.
 struct TourResult {
     std::vector<int> tour;
-    long long cost;   // 64-bit so long tours cannot overflow
+    long long cost;            // 64-bit so long tours cannot overflow
+    std::size_t auxBytes = 0;  // peak auxiliary memory the algorithm owned (for H3);
+                               // the input matrix is not copied and not counted
 };
 
 // ---------------------------------------------------------------------------
@@ -82,6 +84,10 @@ inline long long calculateCost(const std::vector<int>& tour,
 // Expects a valid matrix (see validateMatrix).
 inline TourResult bruteForce(const Matrix& dist) {
 
+    if (dist.empty()) {
+        throw std::invalid_argument("Empty matrix");
+    }
+
     int n = dist.size();
 
     std::vector<int> cities;
@@ -93,6 +99,7 @@ inline TourResult bruteForce(const Matrix& dist) {
 
     long long bestCost = LLONG_MAX;
     std::vector<int> bestTour;
+    std::size_t peakCurrent = 0;   // memory accounting only (H3)
 
     // Generate all possible permutations
     do {
@@ -104,6 +111,8 @@ inline TourResult bruteForce(const Matrix& dist) {
         for (int city : cities) {
             currentTour.push_back(city);
         }
+
+        peakCurrent = std::max(peakCurrent, currentTour.capacity());
 
         long long currentCost =
             calculateCost(currentTour, dist);
@@ -117,7 +126,9 @@ inline TourResult bruteForce(const Matrix& dist) {
     } while (std::next_permutation(
                  cities.begin(), cities.end()));
 
-    return {bestTour, bestCost};
+    std::size_t aux = (cities.capacity() + peakCurrent + bestTour.capacity()) * sizeof(int);
+
+    return {bestTour, bestCost, aux};
 }
 
 // ---------------------------------------------------------------------------
@@ -141,7 +152,7 @@ inline TourResult heldKarp(const Matrix& dist) {
     int n = static_cast<int>(dist.size());
 
     if (n == 1) {
-        return {{0}, 0};
+        return {{0}, 0, sizeof(int)};
     }
 
     std::size_t states = 1ULL << (n - 1);
@@ -268,5 +279,152 @@ inline TourResult heldKarp(const Matrix& dist) {
 
     std::reverse(tour.begin(), tour.end());
 
-    return {tour, bestCost};
+    std::size_t aux = dp.capacity() * sizeof(long long)
+                    + parent.capacity() * sizeof(int)
+                    + tour.capacity() * sizeof(int);
+
+    return {tour, bestCost, aux};
+}
+
+// ---------------------------------------------------------------------------
+// Minimum spanning tree with Prim's algorithm (dense version, no heap).
+// Grows the tree from the depot 0; each round adds the outside city whose
+// cheapest connecting edge (key) is smallest, then updates the keys.
+// Time O(n^2).  Space O(n).  The tree weight is a lower bound on OPT
+// (deleting one edge of the optimal tour leaves a spanning tree).
+struct MST {
+    std::vector<int> parent;   // parent[v] = v's neighbour towards the depot; parent[0] = -1
+    long long weight;          // total weight of the tree
+    std::size_t auxBytes;      // memory accounting only (H3)
+};
+
+inline MST primMST(const Matrix& dist) {
+
+    if (dist.empty()) {
+        throw std::invalid_argument("Empty matrix");
+    }
+
+    int n = dist.size();
+
+    std::vector<int> key(n, INT_MAX);     // cheapest edge linking v to the tree
+    std::vector<int> parent(n, -1);
+    std::vector<char> inTree(n, 0);
+
+    key[0] = 0;
+    long long weight = 0;
+
+    for (int step = 0; step < n; step++) {
+
+        // pick the closest city that is not in the tree yet
+        int u = -1;
+        for (int v = 0; v < n; v++) {
+            if (!inTree[v] && (u == -1 || key[v] < key[u])) {
+                u = v;
+            }
+        }
+
+        inTree[u] = 1;
+        weight += key[u];
+
+        // u may now be the cheapest way to reach the remaining cities
+        for (int v = 0; v < n; v++) {
+            if (!inTree[v] && dist[u][v] < key[v]) {
+                key[v] = dist[u][v];
+                parent[v] = u;
+            }
+        }
+    }
+
+    std::size_t aux = key.capacity() * sizeof(int)
+                    + parent.capacity() * sizeof(int)
+                    + inTree.capacity() * sizeof(char);
+
+    return {parent, weight, aux};
+}
+
+// ---------------------------------------------------------------------------
+// Algorithm 3: MST double-tree (2-approximation on metric inputs).
+// 1) Build an MST rooted at the depot.  2) Walk the tree in DFS preorder:
+// this is the walk around the doubled tree with already-visited cities
+// skipped (shortcuts).  Under the triangle inequality a shortcut is never
+// longer than the path it replaces, so cost <= 2 * MST <= 2 * OPT.
+// Time O(n^2) (Prim) + O(n) (DFS).  Space O(n).
+inline TourResult mstDoubleTree(const Matrix& dist) {
+
+    MST tree = primMST(dist);
+
+    int n = dist.size();
+
+    // children lists of the rooted tree
+    std::vector<std::vector<int>> children(n);
+    for (int v = 1; v < n; v++) {
+        children[tree.parent[v]].push_back(v);
+    }
+
+    // DFS preorder with an explicit stack (no recursion depth limit)
+    std::vector<int> tour;
+    tour.reserve(n);
+
+    std::vector<int> stack = {0};
+
+    while (!stack.empty()) {
+
+        int u = stack.back();
+        stack.pop_back();
+
+        tour.push_back(u);
+
+        // push children in reverse so the smallest index is visited first
+        for (int k = (int)children[u].size() - 1; k >= 0; k--) {
+            stack.push_back(children[u][k]);
+        }
+    }
+
+    std::size_t aux = tree.auxBytes + children.capacity() * sizeof(std::vector<int>)
+                    + stack.capacity() * sizeof(int) + tour.capacity() * sizeof(int);
+    for (const auto& c : children) {
+        aux += c.capacity() * sizeof(int);
+    }
+
+    return {tour, calculateCost(tour, dist), aux};
+}
+
+// ---------------------------------------------------------------------------
+// Algorithm 4: Nearest neighbour (greedy heuristic, no guarantee).
+// Start at the depot; repeatedly move to the closest unvisited city
+// (ties -> smallest index); finally return to the depot.
+// Time O(n^2): n steps, each scans n cities.  Space O(n).
+inline TourResult nearestNeighbor(const Matrix& dist) {
+
+    if (dist.empty()) {
+        throw std::invalid_argument("Empty matrix");
+    }
+
+    int n = dist.size();
+
+    std::vector<char> visited(n, 0);
+    std::vector<int> tour;
+    tour.reserve(n);
+
+    int current = 0;
+    visited[0] = 1;
+    tour.push_back(0);
+
+    for (int step = 1; step < n; step++) {
+
+        int next = -1;
+        for (int v = 0; v < n; v++) {
+            if (!visited[v] && (next == -1 || dist[current][v] < dist[current][next])) {
+                next = v;
+            }
+        }
+
+        visited[next] = 1;
+        tour.push_back(next);
+        current = next;
+    }
+
+    std::size_t aux = visited.capacity() * sizeof(char) + tour.capacity() * sizeof(int);
+
+    return {tour, calculateCost(tour, dist), aux};
 }

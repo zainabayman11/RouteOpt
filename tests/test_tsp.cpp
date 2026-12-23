@@ -1,8 +1,7 @@
 // RouteOpt automated tests.  Run: make test
-#include <cmath>
 #include <iostream>
-#include <random>
 #include "../src/tsp.h"
+#include "../src/generators.h"
 using namespace std;
 
 int failures = 0;
@@ -10,37 +9,6 @@ int failures = 0;
 void check(bool ok, const string& name) {
     cout << (ok ? "[PASS] " : "[FAIL] ") << name << "\n";
     if (!ok) failures++;
-}
-
-// Random test matrices with a fixed seed (reproducible).
-// metric = true : random points in a 1000x1000 square, distance = ceil(Euclidean) -> satisfies the triangle inequality
-// metric = false: random symmetric integers 1..100 -> usually breaks the triangle inequality
-Matrix randomMatrix(int n, unsigned seed, bool metric) {
-    std::mt19937 rng(seed);
-    Matrix d(n, std::vector<int>(n, 0));
-    if (metric) {
-        std::uniform_real_distribution<double> U(0.0, 1000.0);
-        std::vector<double> x(n), y(n);
-        for (int i = 0; i < n; i++) { x[i] = U(rng); y[i] = U(rng); }
-        for (int i = 0; i < n; i++)
-            for (int j = i + 1; j < n; j++)
-                d[i][j] = d[j][i] = (int)std::ceil(std::hypot(x[i] - x[j], y[i] - y[j]));
-    } else {
-        std::uniform_int_distribution<int> W(1, 100);
-        for (int i = 0; i < n; i++)
-            for (int j = i + 1; j < n; j++)
-                d[i][j] = d[j][i] = W(rng);
-    }
-    return d;
-}
-
-bool isMetric(const Matrix& d) {
-    int n = d.size();
-    for (int i = 0; i < n; i++)
-        for (int j = 0; j < n; j++)
-            for (int k = 0; k < n; k++)
-                if (d[i][k] > d[i][j] + d[j][k]) return false;
-    return true;
 }
 
 int main() {
@@ -107,28 +75,91 @@ int main() {
     try { heldKarp(Matrix(24, std::vector<int>(24, 1))); } catch (const std::length_error&) { threwSize = true; }
     check(threwSize, "held-karp: n = 24 rejected (unsupported size)");
 
-    // --- H1: Held-Karp must give exactly the brute-force optimum
-    // n = 2..10, 5 instances per size, metric and non-metric, fixed seeds 612..616
-    for (int kind = 0; kind < 2; kind++) {
-        bool metric = (kind == 0);
-        int instances = 0, agree = 0, valid = 0, nonMetric = 0;
-        for (int n = 2; n <= 10; n++) {
-            for (unsigned seed = 612; seed <= 616; seed++) {
-                Matrix d = randomMatrix(n, seed + 100 * n, metric);
-                if (validateMatrix(d) != "") continue;
+    // --- MST double-tree on the 4-city example.
+    // MST from A: A-B 10, A-C 15, A-D 20 -> weight 45.  Preorder A,B,C,D -> cost 95.
+    // 95 > 2 * 45 = 90: allowed, because this example is NOT metric (35 > 10 + 15).
+    check(primMST(dist).weight == 45, "mst: weight of the 4-city example = 10+15+20 = 45");
+    TourResult dt = mstDoubleTree(dist);
+    check(dt.tour == vector<int>({0, 1, 2, 3}) && dt.cost == 95, "double-tree: preorder A-B-C-D, cost 95");
+    check(dt.cost > 2 * primMST(dist).weight, "double-tree: 95 > 2*MST on this NON-metric example (no guarantee)");
+    check(dt.cost <= 2 * 80, "double-tree: still <= 2*OPT here (95 <= 160)");
+    check(mstDoubleTree({{0}}).cost == 0, "double-tree: 1 city -> cost 0");
+    check(mstDoubleTree({{0, 7}, {7, 0}}).cost == 14, "double-tree: 2 cities -> 14");
+
+    // --- Nearest neighbour on the 4-city example: A->B(10)->D(25)->C(30)->A(15) = 80
+    TourResult nn = nearestNeighbor(dist);
+    check(nn.tour == vector<int>({0, 1, 3, 2}) && nn.cost == 80, "nearest neighbour: A-B-D-C, cost 80");
+    check(nearestNeighbor({{0}}).cost == 0, "nearest neighbour: 1 city -> cost 0");
+    check(nearestNeighbor({{0, 7}, {7, 0}}).cost == 14, "nearest neighbour: 2 cities -> 14");
+    // a case where greedy is bad: cheap steps 0->1->2->3 force the expensive return 3->0 (100)
+    Matrix trap = {{0, 1, 2, 100}, {1, 0, 1, 50}, {2, 1, 0, 1}, {100, 50, 1, 0}};
+    check(nearestNeighbor(trap).cost == 1 + 1 + 1 + 100 && heldKarp(trap).cost == 1 + 50 + 1 + 2,
+          "nearest neighbour: greedy trap gives 103, optimum 0-1-3-2-0 is 54");
+
+    // --- every algorithm rejects an empty matrix
+    int rejected = 0;
+    try { bruteForce({}); } catch (const std::invalid_argument&) { rejected++; }
+    try { mstDoubleTree({}); } catch (const std::invalid_argument&) { rejected++; }
+    try { nearestNeighbor({}); } catch (const std::invalid_argument&) { rejected++; }
+    check(rejected == 3, "brute force, double-tree, nearest neighbour reject an empty matrix");
+
+    // --- generators: deterministic, valid, metric families metric, non-metric family not
+    check(generateInstance("uniform", 8, 612) == generateInstance("uniform", 8, 612), "generator: same seed -> same matrix");
+    check(generateInstance("uniform", 8, 612) != generateInstance("uniform", 8, 613), "generator: different seed -> different matrix");
+    {
+        int made = 0, metricOk = 0, nonMetricOk = 0;
+        for (const string& fam : FAMILIES)
+            for (int n = 3; n <= 30; n++)
+                for (unsigned seed = 612; seed <= 621; seed++) {
+                    Matrix d = generateInstance(fam, n, seed);   // throws if invalid
+                    made++;
+                    if (fam == "nonmetric") nonMetricOk += !isMetric(d);
+                    else metricOk += isMetric(d);
+                }
+        check(made == 4 * 28 * 10, "generator: 1120 valid matrices (4 families, n = 3..30, 10 seeds)");
+        check(metricOk == 3 * 28 * 10, "generator: every uniform/clustered/grid matrix is metric");
+        check(nonMetricOk == 28 * 10, "generator: every non-metric matrix breaks the triangle inequality");
+    }
+
+    // --- H1 (full protocol) + H4, on the four families.
+    // n = 2..10 (non-metric: 3..10), seeds 612..621.  Brute force is the oracle.
+    for (const string& fam : FAMILIES) {
+        int first = (fam == "nonmetric") ? 3 : 2;
+        int instances = 0, agree = 0, valid = 0, mstBelowOpt = 0, within2 = 0, nnAboveOpt = 0;
+        for (int n = first; n <= 10; n++) {
+            for (unsigned seed = 612; seed <= 621; seed++) {
+                Matrix d = generateInstance(fam, n, seed);
                 instances++;
-                if (!isMetric(d)) nonMetric++;
-                TourResult a = bruteForce(d), b = heldKarp(d);
+                TourResult a = bruteForce(d), b = heldKarp(d), c = mstDoubleTree(d), e = nearestNeighbor(d);
                 if (a.cost == b.cost) agree++;
-                if (isValidTour(b.tour, n) && calculateCost(b.tour, d) == b.cost) valid++;
+                bool allValid = true;
+                for (const TourResult* t : {&a, &b, &c, &e})
+                    if (!isValidTour(t->tour, n) || calculateCost(t->tour, d) != t->cost) allValid = false;
+                valid += allValid;
+                mstBelowOpt += (primMST(d).weight <= a.cost);
+                within2 += (c.cost <= 2 * a.cost);
+                nnAboveOpt += (e.cost >= a.cost && c.cost >= a.cost);
             }
         }
-        string name = metric ? "metric" : "non-metric";
-        check(instances == 45, "H1 " + name + ": 45 valid instances generated (n = 2..10, 5 each)");
-        check(agree == instances, "H1 " + name + ": held-karp cost == brute-force cost on all " + to_string(instances));
-        check(valid == instances, "H1 " + name + ": every held-karp tour valid, recomputed cost matches");
-        if (metric) check(nonMetric == 0, "H1 metric: all metric instances satisfy the triangle inequality");
-        else        check(nonMetric > 0, "H1 non-metric: " + to_string(nonMetric) + " instances break the triangle inequality");
+        string tag = "[" + fam + "] ";
+        check(agree == instances, "H1 " + tag + "held-karp cost == brute-force cost on all " + to_string(instances));
+        check(valid == instances, "H1 " + tag + "all 4 algorithms: valid tours, recomputed cost matches");
+        check(nnAboveOpt == instances, tag + "double-tree and NN never beat the optimum");
+        if (fam != "nonmetric") {
+            check(mstBelowOpt == instances, "H4 " + tag + "MST weight <= OPT on all " + to_string(instances));
+            check(within2 == instances, "H4 " + tag + "double-tree cost <= 2*OPT on all " + to_string(instances));
+        } else {
+            cout << "       (info) non-metric: double-tree <= 2*OPT on " << within2 << " of " << instances
+                 << " - no guarantee is claimed here\n";
+        }
+    }
+
+    // --- the O(n^2) algorithms also work on large inputs
+    {
+        Matrix big = generateInstance("uniform", 2000, 612);
+        TourResult c = mstDoubleTree(big), e = nearestNeighbor(big);
+        check(isValidTour(c.tour, 2000) && isValidTour(e.tour, 2000), "n = 2000: double-tree and NN tours are valid");
+        check(c.cost <= 2 * primMST(big).weight, "n = 2000 (metric): double-tree cost <= 2*MST");
     }
 
     cout << (failures == 0 ? "\nAll tests passed.\n" : "\nSome tests FAILED.\n");
