@@ -1,4 +1,5 @@
 // RouteOpt automated tests.  Run: make test
+#include <climits>
 #include <iostream>
 #include "../src/tsp.h"
 #include "../src/generators.h"
@@ -84,6 +85,14 @@ int main() {
     check(dt.cost > 2 * primMST(dist).weight, "double-tree: 95 > 2*MST on this NON-metric example (no guarantee)");
     check(dt.cost <= 2 * 80, "double-tree: still <= 2*OPT here (95 <= 160)");
     check(mstDoubleTree({{0}}).cost == 0, "double-tree: 1 city -> cost 0");
+    {   // distances equal to INT_MAX must not break Prim (no "infinity" sentinel)
+        Matrix big = {{0, INT_MAX, 1}, {INT_MAX, 0, INT_MAX}, {1, INT_MAX, 0}};
+        MST t = primMST(big);
+        TourResult r = mstDoubleTree(big);
+        check(t.weight == 1LL + INT_MAX && t.parent[1] == 0 && isValidTour(r.tour, 3)
+              && r.cost == calculateCost(r.tour, big),
+              "mst: distances equal to INT_MAX handled (weight 1 + INT_MAX, valid tour)");
+    }
     check(mstDoubleTree({{0, 7}, {7, 0}}).cost == 14, "double-tree: 2 cities -> 14");
 
     // --- Nearest neighbour on the 4-city example: A->B(10)->D(25)->C(30)->A(15) = 80

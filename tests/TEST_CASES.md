@@ -1,6 +1,6 @@
 # RouteOpt — Test cases
 
-All cases are automated in `tests/test_tsp.cpp` and run with `make test` (68 checks, about 4 s).
+All cases are automated in `tests/test_tsp.cpp` and run with `make test` (69 checks, about 4 s).
 Expected output: one `[PASS]` line per check and `All tests passed.` (exit code 0).
 
 ## 1. Hand-computed example (4 cities, A=0, B=1, C=2, D=3)
@@ -34,6 +34,7 @@ This matrix is **not metric**: d(B,C) = 35 > d(B,A) + d(A,C) = 25.
 | 3 cities `{{0,1,2},{1,0,3},{2,3,0}}` | cost 6 (only one tour) |
 | 2 cities, d = 2·10⁹ | cost 4·10⁹ exactly (64-bit cost, no int overflow) |
 | greedy trap `{{0,1,2,100},{1,0,1,50},{2,1,0,1},{100,50,1,0}}` | nearest neighbour 103, optimum 54 |
+| distances equal to `INT_MAX` `{{0,M,1},{M,0,M},{1,M,0}}`, M = 2147483647 | Prim MST weight 1 + M, city 1 attached to the depot, valid double-tree tour |
 
 ## 3. Invalid inputs (must be rejected)
 

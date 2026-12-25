@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 using Matrix = std::vector<std::vector<int>>;
@@ -105,6 +106,7 @@ inline TourResult bruteForce(const Matrix& dist) {
     do {
 
         std::vector<int> currentTour;
+        currentTour.reserve(n);   // one allocation of exactly n cities
 
         currentTour.push_back(0);
 
@@ -306,18 +308,26 @@ inline MST primMST(const Matrix& dist) {
 
     int n = dist.size();
 
-    std::vector<int> key(n, INT_MAX);     // cheapest edge linking v to the tree
-    std::vector<int> parent(n, -1);
+    // Start the tree with the depot alone: every other city is linked to it
+    // directly, so key[v] = dist[0][v].  (No "infinity" sentinel is needed,
+    // so any int distance, even INT_MAX, is handled correctly.)
+    std::vector<int> key(n);              // cheapest edge linking v to the tree
+    std::vector<int> parent(n, 0);
     std::vector<char> inTree(n, 0);
 
-    key[0] = 0;
+    inTree[0] = 1;
+    parent[0] = -1;
+    for (int v = 1; v < n; v++) {
+        key[v] = dist[0][v];
+    }
+
     long long weight = 0;
 
-    for (int step = 0; step < n; step++) {
+    for (int step = 1; step < n; step++) {
 
         // pick the closest city that is not in the tree yet
         int u = -1;
-        for (int v = 0; v < n; v++) {
+        for (int v = 1; v < n; v++) {
             if (!inTree[v] && (u == -1 || key[v] < key[u])) {
                 u = v;
             }
@@ -327,7 +337,7 @@ inline MST primMST(const Matrix& dist) {
         weight += key[u];
 
         // u may now be the cheapest way to reach the remaining cities
-        for (int v = 0; v < n; v++) {
+        for (int v = 1; v < n; v++) {
             if (!inTree[v] && dist[u][v] < key[v]) {
                 key[v] = dist[u][v];
                 parent[v] = u;
@@ -339,7 +349,7 @@ inline MST primMST(const Matrix& dist) {
                     + parent.capacity() * sizeof(int)
                     + inTree.capacity() * sizeof(char);
 
-    return {parent, weight, aux};
+    return {std::move(parent), weight, aux};
 }
 
 // ---------------------------------------------------------------------------
@@ -380,11 +390,16 @@ inline TourResult mstDoubleTree(const Matrix& dist) {
         }
     }
 
-    std::size_t aux = tree.auxBytes + children.capacity() * sizeof(std::vector<int>)
-                    + stack.capacity() * sizeof(int) + tour.capacity() * sizeof(int);
+    // Peak memory = the larger of the two phases: Prim's buffers (freed when
+    // primMST returns, except parent) and the DFS phase (parent, children,
+    // stack and tour live at the same time).
+    std::size_t dfsPhase = tree.parent.capacity() * sizeof(int)
+                         + children.capacity() * sizeof(std::vector<int>)
+                         + stack.capacity() * sizeof(int) + tour.capacity() * sizeof(int);
     for (const auto& c : children) {
-        aux += c.capacity() * sizeof(int);
+        dfsPhase += c.capacity() * sizeof(int);
     }
+    std::size_t aux = std::max(tree.auxBytes, dfsPhase);
 
     return {tour, calculateCost(tour, dist), aux};
 }
