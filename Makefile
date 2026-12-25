@@ -1,7 +1,7 @@
 # RouteOpt build file.
 #   make test       build and run all automated tests
 #   make build      build the command-line tool and the benchmark runner
-#   make reproduce  run every experiment and draw the figures (about 10 minutes)
+#   make reproduce  run every experiment and draw the figures (about 4 minutes)
 #   make clean      delete compiled files
 CXX      := clang++
 CXXFLAGS := -std=c++20 -O2 -Wall -Wextra

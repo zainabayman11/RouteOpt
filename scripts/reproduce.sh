@@ -1,6 +1,6 @@
 #!/bin/sh
 # One command that rebuilds everything from source: tests, benchmark, analysis, plots.
-#   sh scripts/reproduce.sh          (or: make reproduce), about 10 minutes
+#   sh scripts/reproduce.sh          (or: make reproduce), about 4 minutes
 set -e
 cd "$(dirname "$0")/.."
 PY=python3
@@ -10,7 +10,8 @@ make test
 make build
 mkdir -p results plots data
 
-# environment record
+# environment record (commit read first: writing the file would mark the tree dirty)
+COMMIT=$(git describe --always --dirty 2>/dev/null || echo unknown)
 {
   echo "date: $(date)"
   echo "os: $(uname -srm)"
@@ -23,7 +24,7 @@ mkdir -p results plots data
   fi
   echo "compiler: $(clang++ --version | head -1)"
   echo "flags: -std=c++20 -O2"
-  echo "commit: $(git describe --always --dirty 2>/dev/null || echo unknown)"
+  echo "commit: $COMMIT"
 } > results/environment.txt
 
 # sample instances (all small benchmark instances, as text matrices)

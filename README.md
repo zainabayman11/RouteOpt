@@ -29,7 +29,7 @@ and **nearest neighbour**, compared on runtime, memory and solution quality.
 ```sh
 make test        # build and run all automated tests (about 4 s)
 make build       # build build/routeopt and build/benchmark
-make reproduce   # tests + all experiments + summary + figures (about 10 min)
+make reproduce   # tests + all experiments + summary + figures (about 4 min)
 make clean       # remove build/
 ```
 
